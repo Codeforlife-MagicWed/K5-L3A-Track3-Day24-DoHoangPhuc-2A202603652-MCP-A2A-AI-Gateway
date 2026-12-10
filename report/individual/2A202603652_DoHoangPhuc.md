@@ -94,4 +94,23 @@ Bài là **mô phỏng**. Với mỗi phần, một hệ quả cụ thể cho k�
 
 ## 6. Bonus (nếu làm)
 
-Chưa thực hiện phần bonus trong phạm vi nộp bài này.
+Đã hoàn thành cả **2 bài tập nâng cao** trong thư mục `advanced/` (xem hướng dẫn chi tiết cách chạy tại [`advanced/README.md`](../../advanced/README.md)).
+
+### 6.1 Bonus 1 · MCP Apps (`advanced/mcp_apps/`, +5đ)
+- **Triển khai:** MCP server `case-review` dùng `mcp.server.apps.Apps` (`advanced/mcp_apps/server.py`), chỉ đọc `outputs/` và `traces/`:
+  - Tool `review_case(case_id)` gắn `_meta.ui.resourceUri = "ui://case-review/review.html"` (MIME `text/html;profile=mcp-app`), trả `structuredContent` gồm assessment, refund, timeline trace và kiểm tra liên kết `tool_result_consumed` cho từng `evidence_ref` (phát hiện ref "không liên kết").
+  - Tool `flag_case(case_id, reason_code)` chỉ cho UI gọi (`_meta.ui.visibility = ["app"]`), validate `CASE_ID_PATTERN` (chặn `../secrets`) + `reason_code`, idempotent khi ghi vào `review/flags.jsonl`.
+  - Tool `list_cases()` và `list_flagged()` cho model; UI tự chứa `advanced/mcp_apps/review.html` giao tiếp `postMessage` JSON-RPC (`event.source === window.parent`), chỉ render bằng `textContent` (không dùng `innerHTML`).
+- **Kiểm thử:** `pytest -q advanced/tests/test_mcp_apps.py` (**1 passed**, dùng `mcp.Client(server)` in-process).
+- **Ảnh chụp demo (`advanced/mcp_apps/demo_host.py`, duyệt `L3A_MOCK_021` và đánh dấu `LOW_CONFIDENCE`):**
+
+![MCP Apps Case Review UI](assets/mcp-apps-demo.png)
+
+### 6.2 Bonus 2 · AG-UI (`advanced/ag_ui/`, +5đ)
+- **Triển khai:** Web app 2 khung (`advanced/ag_ui/app.py`, `observers.py`, `index.html`), bọc `solve_case()` bằng `ObservingGateway` và `ObservingTrace` (không sửa `workflow.py`; trace demo ghi riêng vào `traces/agui-trace.jsonl`):
+  - **Khung Timeline:** Stream SSE (`ag_ui.encoder.EventEncoder`) theo đúng thứ tự `RUN_STARTED` → `STATE_SNAPSHOT` → `STEP_*` / `TOOL_CALL_START..RESULT` (chỉ mang tóm tắt `{evidence_ref, domain, found}`) / `STATE_DELTA` (JSON Patch) → `TEXT_MESSAGE_*` → `RUN_FINISHED` (hoặc `RUN_ERROR` khi lỗi).
+  - **Khung Chat:** Hỏi tiếp trong cùng `threadId` (*"Hoàn bao nhiêu?"*, *"Ai chịu trách nhiệm?"*, *"Bằng chứng nào?"*), trả lời hoàn toàn từ `output` vừa giải.
+- **Kiểm thử:** `pytest -q advanced/tests/test_ag_ui.py` (**2 passed** — kiểm tra thứ tự event, JSON Patch snapshot+delta đủ 5 loại event workflow, chat follow-up và nhánh `RUN_ERROR`).
+- **Ảnh chụp demo (`day24 mock-server --fault-rate 0.05` + `advanced/ag_ui/app.py`, điều tra live `L3A_MOCK_021` đạt `DONE` với 67 SSE events và trả lời 2 câu chat):**
+
+![AG-UI Live Timeline and Chat](assets/ag-ui-demo.png)
